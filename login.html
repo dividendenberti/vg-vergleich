@@ -249,17 +249,75 @@
     </div>
 
     <script>
-        // Supabase initialisieren
-        const supabaseUrl = 'https://server02.supabase.zaruba-edv.at';
-        const supabaseKey = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc2NTA5MjE4MCwiZXhwIjo0OTIwNzY1NzgwLCJyb2xlIjoiYW5vbiJ9._favTfp2A5xwKGGQWFNi8-QzonG9-CdMGadhlyEOhwY';
-        
-        // Prüfen ob Supabase bereits geladen ist
+        // Load configuration from server
         let supabaseClient;
-        if (typeof window.supabaseClient !== 'undefined') {
-            supabaseClient = window.supabaseClient;
-        } else {
-            supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
-            window.supabaseClient = supabaseClient;
+        let configLoaded = false;
+
+        async function initializeApp() {
+            try {
+                // Fetch config from server
+                const response = await fetch('/api/config');
+                if (!response.ok) {
+                    throw new Error('Failed to load configuration');
+                }
+                const config = await response.json();
+
+                // Initialize Supabase with server-provided credentials
+                if (typeof window.supabaseClient !== 'undefined') {
+                    supabaseClient = window.supabaseClient;
+                } else {
+                    supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey);
+                    window.supabaseClient = supabaseClient;
+                }
+
+                configLoaded = true;
+                setupEventListeners();
+                checkExistingSession();
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showError('Fehler beim Laden der Anwendung. Bitte laden Sie die Seite neu.');
+            }
+        }
+
+        function setupEventListeners() {
+            // Password toggle
+            togglePasswordBtn.addEventListener('click', () => {
+                const type = passwordInput.type === 'password' ? 'text' : 'password';
+                passwordInput.type = type;
+                togglePasswordBtn.textContent = type === 'password' ? 'Zeigen' : 'Verstecken';
+            });
+
+            // Login form submit
+            loginForm.addEventListener('submit', handleLogin);
+
+            // Forgot password
+            forgotPasswordLink.addEventListener('click', handleForgotPassword);
+
+            // Enter key navigation
+            emailInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    passwordInput.focus();
+                }
+            });
+        }
+
+        function checkExistingSession() {
+            // Check if user is already logged in
+            supabaseClient.auth.getSession().then(({ data: { session } }) => {
+                if (session) {
+                    console.log('User bereits angemeldet:', session.user.email);
+                    window.location.href = 'vg2.html';
+                }
+            });
+
+            // Monitor session changes
+            supabaseClient.auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_IN') {
+                    console.log('User signed in:', session.user.email);
+                } else if (event === 'SIGNED_OUT') {
+                    console.log('User signed out');
+                }
+            });
         }
 
         // DOM Elemente
@@ -271,13 +329,6 @@
         const successMessage = document.getElementById('successMessage');
         const togglePasswordBtn = document.getElementById('togglePassword');
         const forgotPasswordLink = document.getElementById('forgotPassword');
-
-        // Passwort anzeigen/verstecken
-        togglePasswordBtn.addEventListener('click', () => {
-            const type = passwordInput.type === 'password' ? 'text' : 'password';
-            passwordInput.type = type;
-            togglePasswordBtn.textContent = type === 'password' ? 'Zeigen' : 'Verstecken';
-        });
 
         // Fehlermeldung anzeigen
         function showError(message) {
@@ -300,7 +351,7 @@
         }
 
         // Login-Formular absenden
-        loginForm.addEventListener('submit', async (e) => {
+        async function handleLogin(e) {
             e.preventDefault();
             hideMessages();
 
@@ -361,10 +412,10 @@
                 loginBtn.disabled = false;
                 loginBtn.innerHTML = 'Anmelden';
             }
-        });
+        }
 
         // Passwort vergessen
-        forgotPasswordLink.addEventListener('click', async (e) => {
+        async function handleForgotPassword(e) {
             e.preventDefault();
             
             const email = emailInput.value.trim();
@@ -390,32 +441,14 @@
                 console.error('Password Reset Error:', error);
                 showError('Fehler beim Senden des Reset-Links: ' + error.message);
             }
-        });
+        }
 
-        // Prüfen ob User bereits angemeldet ist
-        supabaseClient.auth.getSession().then(({ data: { session } }) => {
-            if (session) {
-                console.log('User bereits angemeldet:', session.user.email);
-                // User ist bereits angemeldet - zu vg2.html weiterleiten
-                window.location.href = 'vg2.html';
-            }
-        });
-
-        // Session-Änderungen überwachen
-        supabaseClient.auth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_IN') {
-                console.log('User signed in:', session.user.email);
-            } else if (event === 'SIGNED_OUT') {
-                console.log('User signed out');
-            }
-        });
-
-        // Enter-Taste in beiden Feldern funktioniert
-        emailInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                passwordInput.focus();
-            }
-        });
+        // Initialize app when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeApp);
+        } else {
+            initializeApp();
+        }
     </script>
 </body>
 </html>

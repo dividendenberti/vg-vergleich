@@ -1,3 +1,10 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment variables
+.env
+
 # OS files
 .DS_Store
 Thumbs.db
@@ -9,3 +16,10 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.log
+
+# Build files
+dist/
+build/
+
+# Docker
+.dockerignore
